@@ -1,0 +1,226 @@
+<Window x:Class="CodexMeter.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:local="clr-namespace:CodexMeter.Views"
+        xmlns:vm="clr-namespace:CodexMeter.ViewModels"
+        xmlns:models="clr-namespace:CodexMeter.Models"
+        mc:Ignorable="d"
+        Title="Codex Meter" 
+        Height="850" Width="440"
+        MinHeight="540" MinWidth="390"
+        WindowStyle="None" 
+        AllowsTransparency="True" 
+        Background="Transparent"
+        ResizeMode="CanResizeWithGrip" 
+        Topmost="{Binding AlwaysOnTop}" 
+        ShowInTaskbar="False"
+        Loaded="Window_Loaded"
+        MouseLeftButtonDown="Window_MouseLeftButtonDown">
+
+    <Window.Resources>
+        <!-- DataTemplate Selector for Meters -->
+        <DataTemplate x:Key="CircularMeterTemplate" DataType="{x:Type models:UsageGaugeData}">
+            <local:CircularMeter Gauge="{Binding}" Margin="0,4"/>
+        </DataTemplate>
+        <DataTemplate x:Key="HorizontalMeterTemplate" DataType="{x:Type models:UsageGaugeData}">
+            <local:BarMeter Gauge="{Binding}" Margin="0,4"/>
+        </DataTemplate>
+        <DataTemplate x:Key="BatteryMeterTemplate" DataType="{x:Type models:UsageGaugeData}">
+            <local:BatteryMeter Gauge="{Binding}" Margin="0,4"/>
+        </DataTemplate>
+        
+        <local:MeterStyleTemplateSelector x:Key="MeterTemplateSelector"
+                                          CircularTemplate="{StaticResource CircularMeterTemplate}"
+                                          HorizontalTemplate="{StaticResource HorizontalMeterTemplate}"
+                                          BatteryTemplate="{StaticResource BatteryMeterTemplate}"/>
+
+        <!-- Icon Button Style -->
+        <Style x:Key="IconButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="#30FFFFFF"/>
+            <Setter Property="Foreground" Value="{StaticResource PrimaryText}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Width" Value="34"/>
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}" 
+                                CornerRadius="8">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="#50FFFFFF"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter Property="Background" Value="#20FFFFFF"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Border CornerRadius="26" 
+            Background="{StaticResource PanelBackground}" 
+            BorderBrush="{StaticResource BorderBrush}" 
+            BorderThickness="1">
+        
+        <DockPanel Margin="16">
+            
+            <!-- Header -->
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                <StackPanel DockPanel.Dock="Left" VerticalAlignment="Center">
+                    <TextBlock Text="Codex Meter" 
+                               FontSize="20" FontWeight="SemiBold" 
+                               Foreground="{StaticResource PrimaryText}"/>
+                    <TextBlock Text="Codex usage and reset credits" 
+                               FontSize="11" 
+                               Foreground="{StaticResource SecondaryText}"/>
+                </StackPanel>
+                
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Style="{StaticResource IconButtonStyle}" 
+                            Command="{Binding RefreshCommand}" 
+                            ToolTip="Refresh" Margin="0,0,8,0">
+                        <TextBlock Text="↻" FontSize="16" FontFamily="Segoe UI Symbol"/>
+                    </Button>
+                    <Button Style="{StaticResource IconButtonStyle}" 
+                            Click="ResetPositionButton_Click" 
+                            ToolTip="Reset Position" Margin="0,0,8,0">
+                        <TextBlock Text="⊞" FontSize="16" FontFamily="Segoe UI Symbol"/>
+                    </Button>
+                    <Button Style="{StaticResource IconButtonStyle}" 
+                            Click="MinimizeButton_Click" 
+                            ToolTip="Minimize" Margin="0,0,8,0">
+                        <TextBlock Text="—" FontSize="12" FontFamily="Segoe UI Symbol" FontWeight="Bold"/>
+                    </Button>
+                    <Button Style="{StaticResource IconButtonStyle}" 
+                            Click="HideButton_Click" 
+                            ToolTip="Hide">
+                        <TextBlock Text="✕" FontSize="14" FontFamily="Segoe UI Symbol"/>
+                    </Button>
+                </StackPanel>
+            </DockPanel>
+
+            <!-- Footer -->
+            <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                <Button Command="{Binding CycleTintCommand}" 
+                        Background="Transparent" BorderThickness="0" 
+                        HorizontalAlignment="Center"
+                        Cursor="Hand">
+                    <Button.Template>
+                        <ControlTemplate TargetType="Button">
+                            <StackPanel Orientation="Horizontal" Background="Transparent">
+                                <Ellipse Width="8" Height="8" Fill="{Binding TintPrimaryBrush}" Margin="0,0,6,0"/>
+                                <TextBlock Text="{Binding CurrentTint.Name}" 
+                                           FontSize="11" Foreground="{StaticResource SecondaryText}"/>
+                            </StackPanel>
+                        </ControlTemplate>
+                    </Button.Template>
+                </Button>
+            </DockPanel>
+
+            <!-- Content Area -->
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    
+                    <!-- Reset Bank Card -->
+                    <Border CornerRadius="8" Background="#25FFFFFF" Padding="14" MinHeight="190" Margin="0,0,0,12">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,12">
+                                <StackPanel DockPanel.Dock="Left">
+                                    <TextBlock Text="RESET BANK" FontSize="11" Foreground="{StaticResource SecondaryText}"/>
+                                    <TextBlock Text="{Binding AvailableCount}" 
+                                               FontSize="54" FontWeight="SemiBold" 
+                                               Foreground="{StaticResource PrimaryText}"/>
+                                </StackPanel>
+                                <Border DockPanel.Dock="Right" 
+                                        Background="#3040C873" 
+                                        CornerRadius="12" 
+                                        Padding="8,4" 
+                                        VerticalAlignment="Top" 
+                                        HorizontalAlignment="Right">
+                                    <TextBlock Text="Available" FontSize="11" Foreground="#40C873" FontWeight="SemiBold"/>
+                                </Border>
+                            </DockPanel>
+                            
+                            <ItemsControl ItemsSource="{Binding CreditRows}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,4">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            
+                                            <Border Width="24" Height="24" 
+                                                    CornerRadius="12" 
+                                                    Background="#20FFFFFF" 
+                                                    Margin="0,0,12,0">
+                                                <TextBlock Text="{Binding Index}" 
+                                                           HorizontalAlignment="Center" 
+                                                           VerticalAlignment="Center"
+                                                           Foreground="{StaticResource PrimaryText}" 
+                                                           FontSize="11"/>
+                                            </Border>
+                                            
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding StatusTitle}" 
+                                                           Foreground="{StaticResource PrimaryText}" 
+                                                           FontSize="12" FontWeight="SemiBold"/>
+                                                <TextBlock Text="{Binding GrantedText}" 
+                                                           Foreground="{StaticResource SecondaryText}" 
+                                                           FontSize="11"/>
+                                            </StackPanel>
+                                            
+                                            <TextBlock Grid.Column="2" 
+                                                       Text="{Binding ExpiresText}" 
+                                                       Foreground="{StaticResource SecondaryText}" 
+                                                       FontSize="11" 
+                                                       VerticalAlignment="Center"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Usage Card -->
+                    <Border CornerRadius="8" Background="#18FFFFFF" Padding="14" MinHeight="322">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,12">
+                                <TextBlock DockPanel.Dock="Left" 
+                                           Text="USAGE REMAINING" 
+                                           FontSize="11" 
+                                           Foreground="{StaticResource SecondaryText}"/>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <Border Background="#20FFFFFF" CornerRadius="10" Padding="8,2">
+                                        <TextBlock Text="{Binding PlanType}" FontSize="10" Foreground="{StaticResource PrimaryText}"/>
+                                    </Border>
+                                </StackPanel>
+                            </DockPanel>
+
+                            <TextBlock Text="{Binding FreshnessText}" 
+                                       FontSize="11" Foreground="{StaticResource SecondaryText}" 
+                                       Margin="0,0,0,12"/>
+
+                            <ItemsControl ItemsSource="{Binding AllGauges}" 
+                                          ItemTemplateSelector="{StaticResource MeterTemplateSelector}"/>
+
+                            <TextBlock Text="{Binding WeeklyResetText}" 
+                                       FontSize="11" Foreground="{StaticResource SecondaryText}" 
+                                       HorizontalAlignment="Center" Margin="0,16,0,0"/>
+                        </StackPanel>
+                    </Border>
+                    
+                </StackPanel>
+            </ScrollViewer>
+            
+        </DockPanel>
+    </Border>
+</Window>
