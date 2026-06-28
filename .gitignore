@@ -40,3 +40,7 @@ bld/
 # Settings
 *.appsettings.json
 *.appsettings.*.json
+
+# Custom user ignored folders
+images/
+temp/
